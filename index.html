@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Apriori Visualizer</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI';
+    background: linear-gradient(135deg, #40a324, #076209);
+    color: white;
+}
+
+.container {
+    max-width: 600px;
+    margin: auto;
+    padding: 20px;
+}
+
+h1 {
+    text-align: center;
+}
+
+.card {
+    background: rgba(63, 117, 52, 0.05);
+    padding: 20px;
+    border-radius: 15px;
+    backdrop-filter: blur(10px);
+    margin-top: 20px;
+}
+
+textarea {
+    width: 100%;
+    height: 120px;
+    background: #063d1a;
+    border: none;
+    border-radius: 10px;
+    color: white;
+    padding: 10px;
+}
+
+input {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    background: #119203;
+    border: none;
+    border-radius: 10px;
+    color: white;
+}
+
+button {
+    width: 100%;
+    padding: 12px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(90deg, #23500c, #02300e);
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+table {
+    width: 100%;
+    margin-top: 15px;
+    border-collapse: collapse;
+}
+
+td, th {
+    border: 1px solid rgba(1, 105, 38, 0.1);
+    padding: 8px;
+}
+
+.highlight {
+    background: rgba(34,197,94,0.3);
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Apriori Algorithm</h1>
+<p style="text-align:center;">Frequent Itemsets & Association Rules</p>
+
+<div class="card">
+<h3>Dataset Input</h3>
+<p>Each line = transaction, items separated by comma</p>
+
+<textarea id="dataInput">
+Milk,Bread,Butter
+Bread,Butter
+Milk,Bread
+Milk,Butter
+Bread,Butter
+Milk,Bread,Butter
+</textarea>
+
+<label>Min Support (%)</label>
+<input type="number" id="minSup" value="50">
+
+<label>Min Confidence (%)</label>
+<input type="number" id="minConf" value="50">
+
+<button onclick="run()">Execute ⚡</button>
+</div>
+
+<div id="output"></div>
+
+</div>
+
+<script>
+function parseData() {
+    let raw = document.getElementById("dataInput").value.trim();
+    return raw.split("\n").map(row => row.split(",").map(i => i.trim()));
+}
+
+function getSupport(transactions, itemset) {
+    let count = 0;
+    transactions.forEach(t => {
+        if (itemset.every(i => t.includes(i))) count++;
+    });
+    return count / transactions.length;
+}
+
+function generateCandidates(prev, k) {
+    let candidates = [];
+    for (let i = 0; i < prev.length; i++) {
+        for (let j = i+1; j < prev.length; j++) {
+            let union = [...new Set([...prev[i], ...prev[j]])];
+            if (union.length === k) candidates.push(union);
+        }
+    }
+    return candidates;
+}
+
+function run() {
+    let transactions = parseData();
+    let minSup = document.getElementById("minSup").value / 100;
+    let minConf = document.getElementById("minConf").value / 100;
+
+    let items = [...new Set(transactions.flat())];
+    let C = items.map(i => [i]);
+
+    let output = "";
+    let allFrequent = [];
+    let k = 1;
+
+    while (C.length > 0) {
+        let L = [];
+
+        output += `<div class="card"><h3>C${k}</h3><table>
+        <tr><th>Itemset</th><th>Support</th><th>Formula</th></tr>`;
+
+        C.forEach(c => {
+            let sup = getSupport(transactions, c);
+
+            output += `<tr>
+                <td>${c}</td>
+                <td>${(sup*100).toFixed(1)}%</td>
+                <td>count / ${transactions.length}</td>
+            </tr>`;
+
+            if (sup >= minSup) L.push(c);
+        });
+
+        output += "</table>";
+
+        output += `<h3>L${k}</h3><ul>`;
+        L.forEach(i => output += `<li>${i}</li>`);
+        output += "</ul></div>";
+
+        if (L.length === 0) break;
+
+        allFrequent = allFrequent.concat(L);
+        k++;
+        C = generateCandidates(L, k);
+    }
+
+    output += "<div class='card'><h3>Association Rules</h3><table>";
+    output += "<tr><th>Rule</th><th>Support</th><th>Confidence</th><th>Lift</th></tr>";
+
+    allFrequent.forEach(set => {
+        if (set.length < 2) return;
+
+        for (let i = 0; i < set.length; i++) {
+            let A = [set[i]];
+            let B = set.filter(x => x !== set[i]);
+
+            let supAB = getSupport(transactions, set);
+            let supA = getSupport(transactions, A);
+            let supB = getSupport(transactions, B);
+
+            let conf = supAB / supA;
+            let lift = conf / supB;
+
+            if (conf >= minConf) {
+                let highlight = conf > 0.8 ? "highlight" : "";
+
+                output += `<tr class="${highlight}">
+                    <td>${A} → ${B}</td>
+                    <td>${(supAB*100).toFixed(1)}%</td>
+                    <td>${(conf*100).toFixed(1)}%</td>
+                    <td>${lift.toFixed(2)}</td>
+                </tr>`;
+            }
+        }
+    });
+
+    output += "</table></div>";
+
+    document.getElementById("output").innerHTML = output;
+}
+</script>
+
+</body>
+</html>
